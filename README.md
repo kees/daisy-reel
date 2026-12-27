@@ -2,12 +2,12 @@
 
 A daisy chain of film reels: how the movies you watched connect.
 
-You watch *The Odyssey*, then *Mickey 17*, and only later notice that Robert Pattinson is in
-both. This finds those links across your whole [Letterboxd](https://letterboxd.com) diary, in
+You watch *Ocean's Twelve*, then *Harry Potter and the Goblet of Fire*, and never notice that
+Hagrid was in both. (Robbie Coltrane plays one of the crew's underworld contacts.) This finds those links across your whole [Letterboxd](https://letterboxd.com) diary, in
 the order you watched, and draws them on one web page.
 
-> *Collateral* → **Mark Ruffalo** → *Avengers: Infinity War* → **Tom Holland** →
-> *The Odyssey* → **Robert Pattinson** → *Mickey 17* → **Mark Ruffalo** → *Avengers: Endgame*
+> *Spartan* → **William H. Macy** → *The Lincoln Lawyer* → **Shea Whigham** →
+> *Kong: Skull Island* → **Tom Hiddleston** → *Thor: Ragnarok*
 
 ## What you get
 
