@@ -1,78 +1,131 @@
 # Movie connections
 
-Feed it your [Letterboxd](https://letterboxd.com) export and get a single web page
-showing how the films you watched connect through their actors, in viewing order.
+You watch *The Odyssey*, then *Mickey 17*, and only later notice that Robert Pattinson is in
+both. This finds those links across your whole [Letterboxd](https://letterboxd.com) diary, in
+the order you watched, and draws them on one web page.
 
-- **Chains**: each film shares an actor with the next, e.g. *Collateral* → Mark Ruffalo →
-  *Infinity War* → Tom Holland → *The Odyssey*.
-- **Actor streaks**: one actor turning up again and again.
-- **Same person, different job**: e.g. acted in one film, directed the next.
-- **Diary map**: every viewing as a dot, with arcs between linked films.
+> *Collateral* → **Mark Ruffalo** → *Avengers: Infinity War* → **Tom Holland** →
+> *The Odyssey* → **Robert Pattinson** → *Mickey 17* → **Mark Ruffalo** → *Avengers: Endgame*
 
-Two filters: hide links within a movie series, and set how many other films may sit
-between two linked ones. Days between viewings never matter.
+## What you get
 
-## Use it
+- **Chains.** Each film shares an actor with the next. The actor can change at every step.
+- **Actor streaks.** One actor who kept turning up, searchable by actor or film.
+- **Same person, different job.** Acted in one film, directed the next.
+- **Diary map.** Every viewing as a dot, with arcs joining connected films.
 
-Needs Python 3.9 or later. No packages, accounts or API keys.
+Two controls change the results as you click:
 
-1. In Letterboxd: Settings → Data → Export your data.
-2. Run `python3 build.py letterboxd-yourname-....zip`
-3. Open `site/index.html`. It is one self-contained file.
+- **Hide series / Show series.** Of course the Avengers films share actors. Hiding series
+  leaves the links you might not have spotted.
+- **Other films allowed in between.** 0 means back to back. Higher numbers find looser links.
 
-The first run downloads about 1.1 GB from IMDb into `cache/`. Later runs reuse it.
-`--no-imdb` skips that, with thinner casts. `--refresh` fetches everything again.
-Your export, the cache and the page are git-ignored, so your diary is not committed.
+Days between viewings never matter, only the films in between.
+
+## Quick start
+
+You need Python 3.9 or later and an internet connection. There is nothing to install and no
+account or API key to set up.
+
+1. On Letterboxd, go to Settings → Data → Export your data. You get a `.zip`.
+2. Put it in this folder and run:
+
+   ```
+   python3 build.py letterboxd-yourname-2026-01-01.zip
+   ```
+
+3. Open `site/index.html` in a browser.
+
+Only films in your **diary** count, because they have a watch date. Films just marked as
+watched are left out.
+
+| Option | What it does |
+|---|---|
+| `--no-imdb` | Skips IMDb's 1.1 GB download. Faster, but casts are thinner, so you get fewer links |
+| `--refresh` | Downloads and fetches credits again. Otherwise they are reused from `cache/` |
+| `-o FILE` | Writes the page somewhere else |
+
+### Your privacy
+
+Your export, the cache and the finished page are git-ignored. The build sends Letterboxd's
+and Wikidata's servers the films it needs to look up, but not your name, ratings or dates.
+The finished page does contain your film titles and watch dates, so keep that in mind before
+sharing it.
 
 ## How it works
 
-| Step | Where |
-|---|---|
-| Read the diary, order by watched date (same-day films keep export order, which is the order logged) | `movie_connections/letterboxd.py` |
-| Match films exactly, via the Letterboxd ID stored in Wikidata | `movie_connections/wikidata.py` |
-| Cast from IMDb's billed credits plus Wikidata's longer lists | `movie_connections/imdb.py`, `wikidata.py` |
-| Series from Wikidata (series, franchise, shared universe, sequels) plus matching titles | `wikidata.py`, `build.py` |
-| Find streaks and chains, in the browser so filters are instant | `web/streaks.js` |
+```
+Letterboxd export ──> viewing order ──> match films ──> cast, crew, series ──> one HTML page
+   diary.csv           by date           Wikidata        IMDb + Wikidata        finds the links
+```
 
-Rules: only diary entries count, since they have dates. A rewatch never links to itself.
-The export has no times, so films watched on the same day count as side by side, in either order.
-More than six on one date is taken as a bulk import and read in logged order.
-With series hidden, a series counts as one film in a streak, but can still link to films
-outside it. Two films share a series only if they carry the same tag, so *The Batman* and
-*Spider-Man* never merge just because some crossover exists.
+**1. Put the diary in order** (`movie_connections/letterboxd.py`). Entries are sorted by watched
+date. The export has no times, so films from the same day count as side by side, in either
+order. More than six on one date looks like a bulk import, so those keep the order they were
+logged.
 
-### Fixing mistakes
+**2. Match each film** (`movie_connections/wikidata.py`). Each Letterboxd short link redirects
+to the film's page address, and Wikidata stores that address as an ID. That gives an exact
+match, so remakes don't get mixed up. If the ID is missing, it looks for a single film with the
+same title and year.
 
-Edit `overrides.json`, keyed by the film's Letterboxd slug (the end of its URL), then rebuild:
+**3. Collect the credits** (`movie_connections/imdb.py`, `wikidata.py`). IMDb's public files
+supply the main billed cast and crew. Wikidata adds smaller parts. People are merged by IMDb ID.
+
+**4. Work out the series.** Wikidata records film series, franchises, shared universes and
+sequels. Films with matching titles are grouped too, such as *Spider-Man 2* and *Spider-Man:
+Homecoming*. Two films are in the same series only if they share a label, so one crossover
+doesn't merge two franchises.
+
+**5. Build the page** (`build.py`, `web/`). Everything goes into one HTML file. The links are
+found in the browser by `web/streaks.js`, which is why the controls respond instantly.
+
+### The rules for a link
+
+- Watching the same film again is not a link.
+- With series hidden, films in the same series never link to each other. They can still link to
+  films outside it, and a whole series counts as one film in a streak.
+- A chain never uses the same film twice. The page finds the longest chain, sets its films
+  aside, then looks for the next longest.
+- Switched-job links look up to 10 films apart, because they are rare. They leave out pairs where
+  the person repeats a job, and credits such as "characters created by" or "based on the novel by".
+
+## Fixing mistakes
+
+The build lists any film it found no cast for. You may also spot a wrong link: Wikidata doesn't
+separate old clips from real roles, so *Gremlins 2* lists Sylvester Stallone for a moment of Rambo
+footage.
+
+Fix either in `overrides.json`, then build again. The key is the last part of the film's
+Letterboxd address:
 
 ```json
 {
-  "some-film": {"imdb": "tt1234567", "series": ["My Series"], "remove": ["Person Not Really In It"]}
+  "gremlins-2-the-new-batch": {"remove": ["Sylvester Stallone"]},
+  "fast-furious-presents-hobbs-shaw": {"series": ["Fast & Furious"]},
+  "some-unmatched-film": {"imdb": "tt1234567"}
 }
 ```
 
-`build.py` lists films with no cast. Wikidata doesn't distinguish archive footage or clips
-from real roles, so an odd link is worth checking.
+## Ideas for later
 
-## Crew
-
-"Same person, different job" links someone who acted in one film and directed, wrote, scored,
-shot or edited another. It looks up to 10 films apart, because these links are rare. Pairs where
-the person repeats a job are left out. IMDb writer credits like "characters created by" and
-"based on the novel by" are ignored, or comic creators would link everything.
-
-Not built yet: streaks for a single crew role, such as directors. The page already carries the
-credits and `personStreaks`, `links` and `chains` take a `role`, so this needs a role control.
-Keep roles separate from actors and default to a wider gap: crew links are much rarer, and most
-long ones are just sequels.
+**Streaks for crew**, such as three films in a row by one composer. The page already carries the
+credits, and the functions in `web/streaks.js` take a `role`, so what's missing is a control to
+pick one. Keep crew separate from actors and allow a wider gap by default: crew links are much
+rarer, and most long ones are just sequels.
 
 ## Tests
 
-    python3 -m unittest discover -s tests
-    node --test tests/test_streaks.js
+```
+python3 -m unittest discover -s tests
+node --test tests/test_streaks.js
+```
 
-## Data
+The second needs Node.js. Nothing else does.
+
+## Data sources
 
 Information courtesy of [IMDb](https://www.imdb.com). Used with permission. IMDb's
-[datasets](https://developer.imdb.com/non-commercial-datasets/) are for personal,
-non-commercial use. Wikidata is CC0.
+[datasets](https://developer.imdb.com/non-commercial-datasets/) are for personal, non-commercial
+use. [Wikidata](https://www.wikidata.org) is public domain (CC0). This project is not affiliated
+with Letterboxd, IMDb or Wikidata.

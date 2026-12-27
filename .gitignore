@@ -1,5 +1,6 @@
 # Personal exports, downloaded datasets and generated pages stay out of git
 *.zip
+letterboxd-*/
 /cache/
 /site/
 __pycache__/
