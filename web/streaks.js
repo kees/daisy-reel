@@ -18,10 +18,30 @@ function groupBySeries(films, ids) {
     .sort((a, b) => ids.indexOf(a[0]) - ids.indexOf(b[0]));
 }
 
+// Positions grouped by day. The export has dates but no times, so films watched on the
+// same day are side by side, in either order. A date holding more than a real day's viewing
+// is a bulk import: those films keep the order they were logged.
+const MAX_PER_DAY = 6;
+function byDay(viewings) {
+  const days = [];
+  viewings.forEach(([, date], at) => {
+    if (at && viewings[at - 1][1] === date) days.at(-1).push(at);
+    else days.push([at]);
+  });
+  return days.flatMap(day => day.length > MAX_PER_DAY ? day.map(at => [at]) : [day]);
+}
+
+// between(from, to): how many films were watched on the days strictly between two viewings
+function spacing(viewings) {
+  const day = [];
+  for (const group of byDay(viewings)) for (const at of group) day[at] = group;
+  return (from, to) => Math.max(0, day[to][0] - day[from].at(-1) - 1);
+}
+
 // One person recurring, never more than `gap` other films between appearances.
 // With hideSeries, a whole series counts once. People with identical runs share a row.
 function personStreaks({films, viewings}, {gap, hideSeries, role = "cast"}) {
-  const seen = new Map();
+  const seen = new Map(), between = spacing(viewings);
   viewings.forEach(([film], at) => {
     for (const [person] of films[film].credits[role] || []) {
       if (!seen.has(person)) seen.set(person, []);
@@ -33,7 +53,7 @@ function personStreaks({films, viewings}, {gap, hideSeries, role = "cast"}) {
     let run = [];
     spots.forEach((at, i) => {
       run.push(at);
-      if (spots[i + 1] - at <= gap + 1) return;
+      if (i + 1 < spots.length && between(at, spots[i + 1]) <= gap) return;
       const ids = [...new Set(run.map(p => viewings[p][0]))];
       const groups = hideSeries ? groupBySeries(films, ids) : ids.map(id => [id]);
       if (groups.length > 1) {
@@ -51,10 +71,10 @@ function personStreaks({films, viewings}, {gap, hideSeries, role = "cast"}) {
 
 // Every pair of nearby viewings that shares somebody: [{from, to, people}]
 function links({films, viewings}, {gap, hideSeries, role = "cast"}) {
-  const out = [];
+  const out = [], between = spacing(viewings);
   viewings.forEach(([b], to) => {
     const here = new Set((films[b].credits[role] || []).map(c => c[0]));
-    for (let from = Math.max(0, to - gap - 1); from < to; from++) {
+    for (let from = to - 1; from >= 0 && between(from, to) <= gap; from--) {
       const a = viewings[from][0];
       if (a === b || (hideSeries && sameSeries(films[a], films[b]))) continue;
       const people = (films[a].credits[role] || []).map(c => c[0]).filter(p => here.has(p));
@@ -65,30 +85,41 @@ function links({films, viewings}, {gap, hideSeries, role = "cast"}) {
 }
 
 // Runs where each film shares somebody with the next, not always the same person.
-// Takes the longest, removes its viewings, repeats. Films never repeat in a chain.
+// Films watched on the same day may link in either order. Takes the longest, removes its viewings, repeats. Films never repeat in a chain.
 function chains(data, opts, {min = 3, limit = 12} = {}) {
-  const into = new Map();
+  const into = new Map(), add = link => into.set(link.to, [...(into.get(link.to) || []), link]);
+  const days = byDay(data.viewings), dayOf = [];
+  days.forEach((group, i) => group.forEach(at => { dayOf[at] = i; }));
   for (const link of links(data, opts)) {
-    if (!into.has(link.to)) into.set(link.to, []);
-    into.get(link.to).push(link);
+    add(link);
+    if (dayOf[link.from] === dayOf[link.to]) add({from: link.to, to: link.from, people: link.people});
   }
+  const better = (a, b) => !b || a.length > b.length || (a.length === b.length && a.start > b.start);
   const used = new Set(), out = [];
   while (out.length < limit) {
+    // best.get(at): best chains ending there, one per set of films already used that day,
+    // so a chain can still run through a day against the logged order
     const best = new Map();
     let top = null;
-    data.viewings.forEach(([film], at) => {
-      if (used.has(at)) return;
-      let mine = {at, length: 1, start: at, films: new Set([film]), prev: null, link: null};
+    for (const group of days) for (const _pass of group) for (const at of group) {
+      if (used.has(at)) continue;
+      const film = data.viewings[at][0];
+      if (!best.has(at)) best.set(at, new Map());
+      const offer = node => {
+        const key = node.today.join();
+        if (better(node, best.get(at).get(key))) best.get(at).set(key, node);
+        if (!top || node.length > top.length ||
+            (node.length === top.length && at - node.start <= top.at - top.start)) top = node;
+      };
+      offer({at, length: 1, start: at, films: new Set([film]), today: [at], prev: null, link: null});
       for (const link of into.get(at) || []) {
-        const prev = best.get(link.from);
-        if (!prev || prev.films.has(film)) continue;
-        if (prev.length + 1 > mine.length || (prev.length + 1 === mine.length && prev.start > mine.start))
-          mine = {at, length: prev.length + 1, start: prev.start, prev, link, films: new Set(prev.films).add(film)};
+        for (const prev of [...(best.get(link.from)?.values() || [])]) {
+          if (prev.films.has(film)) continue;
+          const today = dayOf[link.from] === dayOf[at] ? [...prev.today, at].sort((a, b) => a - b) : [at];
+          offer({at, length: prev.length + 1, start: prev.start, films: new Set(prev.films).add(film), today, prev, link});
+        }
       }
-      best.set(at, mine);
-      if (!top || mine.length > top.length ||
-          (mine.length === top.length && at - mine.start <= top.at - top.start)) top = mine;
-    });
+    }
     if (!top || top.length < min) break;
     const positions = [], joins = [];
     for (let n = top; n; n = n.prev) {
@@ -101,4 +132,30 @@ function chains(data, opts, {min = 3, limit = 12} = {}) {
   return out;
 }
 
-if (typeof module !== "undefined") module.exports = {personStreaks, links, chains, groupBySeries};
+// Somebody doing one job in one film and a different job in another nearby. Pairs where
+// they repeat a job (a writer-director twice over) are left out. Closest pairs first.
+function crossings({films, viewings}, {gap, hideSeries}) {
+  const between = spacing(viewings), found = new Map();
+  const jobs = films.map(f => {
+    const byPerson = new Map();
+    for (const [role, credits] of Object.entries(f.credits))
+      for (const [person, character] of credits)
+        byPerson.set(person, [...(byPerson.get(person) || []), {role, character}]);
+    return byPerson;
+  });
+  viewings.forEach(([b], to) => {
+    for (let from = to - 1; from >= 0 && between(from, to) <= gap; from--) {
+      const a = viewings[from][0];
+      if (a === b || (hideSeries && sameSeries(films[a], films[b]))) continue;
+      for (const [person, before] of jobs[a]) {
+        const after = jobs[b].get(person);
+        if (!after || before.some(x => after.some(y => x.role === y.role))) continue;
+        const key = [person, Math.min(a, b), Math.max(a, b)].join(), apart = between(from, to);
+        if (!found.has(key) || apart < found.get(key).apart) found.set(key, {person, from, to, before, after, apart});
+      }
+    }
+  });
+  return [...found.values()].sort((x, y) => x.apart - y.apart || y.to - x.to);
+}
+
+if (typeof module !== "undefined") module.exports = {personStreaks, links, chains, crossings, byDay, spacing, groupBySeries};

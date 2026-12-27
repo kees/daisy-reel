@@ -37,6 +37,12 @@ class Imdb(unittest.TestCase):
     def test_survives_an_unsorted_file(self):
         self.assertEqual(self.scan(reversed(range(40000)), {"tt0011111"}), ["tt0011111"])
 
+    def test_only_script_writers_count(self):
+        for job in ("\\N", "written by", "screenplay", "story by", "screen story by"):
+            self.assertTrue(imdb.WROTE.match(job), job)
+        for job in ("based on characters created by", "Batman created by", "novel", "story planner", "characters"):
+            self.assertFalse(imdb.WROTE.match(job), job)
+
 
 class Build(unittest.TestCase):
     def test_title_stem(self):

@@ -15,6 +15,9 @@ from movie_connections import imdb, letterboxd, wikidata
 
 ROOT = Path(__file__).resolve().parent
 
+CREDITS_VERSION = 3  # raise when the fetching rules change, so cached credits are rebuilt
+ROLES = ["cast", "director", "writer", "composer", "cinematographer", "editor"]
+
 
 def match(films, cache, overrides):
     """{film key: {"slug", "qid", "imdb"}}, remembering earlier answers in the cache."""
@@ -41,7 +44,7 @@ def credits_and_series(matches, cache, use_imdb, refresh):
     qids = sorted({m["qid"] for m in matches.values() if m.get("qid")})
     tconsts = sorted({m["imdb"] for m in matches.values() if m.get("imdb")})
     store = cache / "credits.json"
-    signature = [qids, tconsts, use_imdb]
+    signature = [CREDITS_VERSION, qids, tconsts, use_imdb]
     if store.exists() and not refresh:
         saved = json.loads(store.read_text())
         if saved["signature"] == signature:
@@ -104,7 +107,7 @@ def trim(data, roles):
                 count[person].add(i)
     keep = {p for p, seen in count.items() if len(seen) > 1}
     films = [{**f, "credits": {r: [c for c in f["credits"].get(r, []) if c[0] in keep] for r in roles},
-              "known": any(f["credits"].get(r) for r in roles)} for f in data["films"]]
+              "known": bool(f["credits"].get("cast"))} for f in data["films"]]
     return {**data, "films": films, "people": {p: data["people"][p] for p in keep}}
 
 
@@ -141,7 +144,7 @@ def main():
         if not film["credits"].get("cast"):
             print(f"  no cast found: {film['title']} ({film['year']}), slug {film['slug']}", file=sys.stderr)
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(render(trim(data, ["cast"])), encoding="utf-8")
+    args.out.write_text(render(trim(data, ROLES)), encoding="utf-8")
     print(f"Wrote {args.out}")
 
 

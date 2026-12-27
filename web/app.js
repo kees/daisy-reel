@@ -9,7 +9,8 @@ const filmAt = p => films[viewings[p][0]];
 const between = ps => ps.length > 1 && viewings[ps[0]][1] !== viewings[ps.at(-1)][1]
   ? `${day(viewings[ps[0]][1])} to ${day(viewings[ps.at(-1)][1])}` : day(viewings[ps[0]][1]);
 const named = (ids, max = 2) => ids.slice(0, max).map(p => people[p]).join(", ") + (ids.length > max ? ` +${ids.length - max}` : "");
-const GAPS = [0, 1, 2, 3, 5, 10], PAGE = 12;
+const dayGroups = byDay(viewings);
+const GAPS = [0, 1, 2, 3, 5, 10], PAGE = 12, CROSS_GAP = 10;
 
 let state = {series: "hide", gap: 1, sort: "long"};
 try { state = {...state, ...JSON.parse(localStorage.getItem("movie-connections") || "{}")}; } catch {}
@@ -32,10 +33,11 @@ function drawRows() {
   if (state.sort === "new") list = [...list].sort((a, b) => b.positions.at(-1) - a.positions.at(-1));
   const shown = showAll ? list : list.slice(0, PAGE);
   $("rows").innerHTML = shown.map(s => {
-    const on = new Set(s.positions), first = s.positions[0];
-    const strip = Array.from({length: s.positions.at(-1) - first + 1}, (_, i) =>
-      `<i class="${on.has(first + i) ? "" : "no"}" title="${esc(filmAt(first + i).title)}"></i>`).join("");
-    const part = f => (films[f].credits.cast.find(c => c[0] === s.people[0]) || [])[1];
+    const on = new Set(s.positions), first = s.positions[0], near = new Set(dayGroups.filter(g => g.some(p => on.has(p))).flat());
+    const strip = Array.from({length: s.positions.at(-1) - first + 1}, (_, i) => first + i)
+      .filter(p => on.has(p) || !near.has(p)) // same-day films are not "in between"
+      .map(p => `<i class="${on.has(p) ? "" : "no"}" title="${esc(filmAt(p).title)}"></i>`).join("");
+    const part = f => ((films[f].credits.cast || []).find(c => c[0] === s.people[0]) || [])[1];
     const units = s.groups.map(g => `<span class="unit">${g.map(f => esc(films[f].title)).join(" / ")}${
       s.people.length === 1 && g.length === 1 && part(g[0]) ? `<small>as ${esc(part(g[0]))}</small>` : ""}</span>`).join("");
     return `<li><span class="count">${s.length}</span><span class="who">${esc(named(s.people, 4))}<small>${
@@ -47,6 +49,18 @@ function drawRows() {
     : "No streaks with these settings." + hint;
   $("all").hidden = list.length <= PAGE;
   $("all").textContent = showAll ? `Show the first ${PAGE}` : `Show all ${list.length}`;
+}
+
+const DID = {cast: "acted in", director: "directed", writer: "wrote", composer: "composed", cinematographer: "shot", editor: "edited"};
+const did = jobs => {
+  const words = jobs.map(j => j.role === "cast" && /^self\b/i.test(j.character) ? "appeared in" : DID[j.role]);
+  return words.length > 1 ? words.slice(0, -1).join(", ") + " and " + words.at(-1) : words[0];
+};
+function drawCrossings() {
+  const list = crossings(data, {gap: CROSS_GAP, hideSeries: state.series === "hide"});
+  const card = (at, jobs) => `<span class="film"><em>${esc(did(jobs))}</em>${esc(filmAt(at).title)}<small>${day(viewings[at][1])}</small></span>`;
+  $("crosswrap").hidden = !list.length;
+  $("cross").innerHTML = list.map(c => `<li><b>${esc(people[c.person])}</b><div>${card(c.from, c.before)}<span class="then">then</span>${card(c.to, c.after)}</div></li>`).join("");
 }
 
 function drawMap() {
@@ -103,7 +117,7 @@ function update() {
   const others = rest.filter(c => c.length > 2);
   $("title").textContent = best ? `${best.length} films in a chain, each sharing an actor with the next` : "No links with these settings";
   $("lede").textContent = `The longest run in ${viewings.length} viewings of ${films.length} films, ${
-    day(viewings[0][1])} to ${day(viewings.at(-1)[1])}. Films link in the order they were watched, however many days apart.`;
+    day(viewings[0][1])} to ${day(viewings.at(-1)[1])}. Films link in the order they were watched, however many days apart. Films watched on the same day count as side by side.`;
   $("top").innerHTML = best ? chainHTML(best) : "";
   $("rule").textContent = (state.gap ? `The same actor returns with no more than ${plural(state.gap, "other film")} in between.`
     : "The same actor in back-to-back films.") + (opts.hideSeries ? " A whole series counts as one film." : "") +
@@ -113,6 +127,7 @@ function update() {
   $("more").innerHTML = others.map(c => `<div><p>${c.length} films, ${between(c.positions)}</p><ol class="chain">${chainHTML(c)}</ol></div>`).join("");
   showAll = false;
   drawRows();
+  drawCrossings();
   drawMap();
 }
 

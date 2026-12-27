@@ -4,6 +4,7 @@ https://developer.imdb.com/non-commercial-datasets/ - personal, non-commercial u
 """
 import gzip
 import json
+import re
 import shutil
 import urllib.request
 from bisect import bisect_left
@@ -15,6 +16,10 @@ FILES = ("title.principals.tsv.gz", "name.basics.tsv.gz")
 ROLES = {"actor": "cast", "actress": "cast", "self": "cast", "director": "director",
          "writer": "writer", "composer": "composer", "cinematographer": "cinematographer",
          "editor": "editor"}
+
+# IMDb files "Batman created by" and "based on the novel by" under writer too. Only
+# people who worked on the script count, or comic creators would link everything.
+WROTE = re.compile(r"\\N$|writer|written|(original |additional )?(screen ?play|story|writing)( by| and|$)|screen story|adaptation")
 
 
 def download(cache, refresh=False):
@@ -73,8 +78,8 @@ def fetch_credits(cache, tconsts, refresh=False):
     """[(tconst, role, nconst, name, character)] in billing order."""
     principals, names = download(cache, refresh)
     rows = []
-    for tconst, order, nconst, category, _job, characters in scan(principals, tconsts):
-        if category in ROLES:
+    for tconst, order, nconst, category, job, characters in scan(principals, tconsts):
+        if category in ROLES and (category != "writer" or WROTE.match(job)):
             character = "" if characters == "\\N" else ", ".join(json.loads(characters))
             rows.append((tconst, int(order), ROLES[category], nconst, character))
     rows.sort(key=lambda r: r[:2])

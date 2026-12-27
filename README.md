@@ -6,10 +6,11 @@ showing how the films you watched connect through their actors, in viewing order
 - **Chains**: each film shares an actor with the next, e.g. *Collateral* → Mark Ruffalo →
   *Infinity War* → Tom Holland → *The Odyssey*.
 - **Actor streaks**: one actor turning up again and again.
+- **Same person, different job**: e.g. acted in one film, directed the next.
 - **Diary map**: every viewing as a dot, with arcs between linked films.
 
-Two filters apply to everything: hide links within a movie series, and set how many
-other films may sit between two linked ones. Days between viewings never matter.
+Two filters: hide links within a movie series, and set how many other films may sit
+between two linked ones. Days between viewings never matter.
 
 ## Use it
 
@@ -27,13 +28,15 @@ Your export, the cache and the page are git-ignored, so your diary is not commit
 
 | Step | Where |
 |---|---|
-| Read the diary, order by watched date (same-day films keep export order) | `movie_connections/letterboxd.py` |
+| Read the diary, order by watched date (same-day films keep export order, which is the order logged) | `movie_connections/letterboxd.py` |
 | Match films exactly, via the Letterboxd ID stored in Wikidata | `movie_connections/wikidata.py` |
 | Cast from IMDb's billed credits plus Wikidata's longer lists | `movie_connections/imdb.py`, `wikidata.py` |
 | Series from Wikidata (series, franchise, shared universe, sequels) plus matching titles | `wikidata.py`, `build.py` |
 | Find streaks and chains, in the browser so filters are instant | `web/streaks.js` |
 
 Rules: only diary entries count, since they have dates. A rewatch never links to itself.
+The export has no times, so films watched on the same day count as side by side, in either order.
+More than six on one date is taken as a bulk import and read in logged order.
 With series hidden, a series counts as one film in a streak, but can still link to films
 outside it. Two films share a series only if they carry the same tag, so *The Batman* and
 *Spider-Man* never merge just because some crossover exists.
@@ -51,23 +54,17 @@ Edit `overrides.json`, keyed by the film's Letterboxd slug (the end of its URL),
 `build.py` lists films with no cast. Wikidata doesn't distinguish archive footage or clips
 from real roles, so an odd link is worth checking.
 
-## Adding crew
+## Crew
 
-The groundwork is there: directors, writers, composers, cinematographers and editors are
-already fetched into `cache/data.json`, and every function in `web/streaks.js` takes a `role`.
-What remains is passing more roles to `trim()` in `build.py` and a role control in the page.
+"Same person, different job" links someone who acted in one film and directed, wrote, scored,
+shot or edited another. It looks up to 10 films apart, because these links are rare. Pairs where
+the person repeats a job are left out. IMDb writer credits like "characters created by" and
+"based on the novel by" are ignored, or comic creators would link everything.
 
-Suggestions from trying it on a 756-viewing diary:
-
-- **Keep roles separate, don't pool them.** Crew links are rarer than actor links and would
-  vanish among them. Use a control: Actors / Directors / Writers / Composers / ...
-- **Allow a wider gap.** Crew repeat less often, so the default should be nearer 3 than 1.
-- **Hiding series matters more.** Franchises keep their crew, so most long crew streaks are
-  just sequels.
-- **The best extra is crossing roles**: someone who acts in one film and directs the next.
-  People share one id across roles, so this needs only a combined role list.
-- **Watch writers.** "Based on characters by" credits count as writing, so comic and
-  franchise creators produce links that aren't really there.
+Not built yet: streaks for a single crew role, such as directors. The page already carries the
+credits and `personStreaks`, `links` and `chains` take a `role`, so this needs a role control.
+Keep roles separate from actors and default to a wider gap: crew links are much rarer, and most
+long ones are just sequels.
 
 ## Tests
 

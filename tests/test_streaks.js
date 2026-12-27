@@ -1,5 +1,5 @@
 const test = require("node:test"), assert = require("node:assert");
-const {personStreaks, links, chains} = require("../web/streaks.js");
+const {personStreaks, links, chains, crossings} = require("../web/streaks.js");
 
 // "A:x,y@s" is film A with actors x and y in series s; a repeated title is a rewatch
 function diary(...specs) {
@@ -49,4 +49,36 @@ test("chains skip same-series links when hidden, and never overlap", () => {
 test("a chain never revisits a film", () => {
   const [c] = chains(diary("A:x", "B:x", "A", "C:x"), {gap: 0}, {min: 2});
   assert.equal(new Set(c.positions.map(p => [0, 1, 0, 2][p])).size, c.length);
+});
+
+const onDays = (d, ...days) => ({...d, viewings: d.viewings.map(([f], i) => [f, `2020-01-0${days[i]}`])});
+test("a film from the same day is not in between", () => {
+  assert.deepEqual(run(onDays(diary("A:x", "B", "C:x"), 1, 2, 2), 0), [["x", 2]]);
+  assert.deepEqual(run(onDays(diary("A:x", "B", "C:x"), 1, 1, 2), 0), [["x", 2]]);
+  assert.deepEqual(run(onDays(diary("A:x", "B", "C:x"), 1, 2, 3), 0), []);
+});
+test("same-day films can chain in either order", () => {
+  const [c] = chains(onDays(diary("A:x", "B:y,z", "C:x,y", "D:z"), 1, 2, 2, 3), {gap: 0});
+  assert.deepEqual(c.positions, [0, 2, 1, 3]);
+});
+test("crossing needs a different job, and respects gap and series", () => {
+  const d = diary("A:x@m", "B", "C@m");
+  d.films[2].credits.director = [["x", ""]];
+  assert.equal(crossings(d, {gap: 0}).length, 0);
+  assert.equal(crossings(d, {gap: 1}).length, 1);
+  assert.equal(crossings(d, {gap: 1, hideSeries: true}).length, 0);
+  d.films[2].credits.cast = [["x", ""]];
+  assert.equal(crossings(d, {gap: 1}).length, 0);
+});
+test("a bulk-logged date is read in logged order, and stays fast", () => {
+  const d = diary("A:x", ...Array.from({length: 8}, (_, i) => `F${i}`), "Z:x");
+  assert.deepEqual(run(onDays(d, ...Array(10).fill(1)), 1), []);
+  const big = {films: [], viewings: []};
+  for (let i = 0; i < 1500; i++) {
+    big.films.push({title: "" + i, series: [], credits: {cast: [["p" + i % 7, ""], ["q" + i % 5, ""]]}});
+    big.viewings.push([i, "2020-01-01"]);
+  }
+  const start = Date.now();
+  links(big, {gap: 10}); personStreaks(big, {gap: 10});
+  assert.ok(Date.now() - start < 1000);
 });
