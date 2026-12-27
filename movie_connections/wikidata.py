@@ -98,8 +98,9 @@ def fetch_credits(qids):
     rows = batched(lambda v: f"SELECT ?f ?r ?p ?en ?mul ?nm {{VALUES ?f {{{v}}} VALUES ?r {{{props}}} "
                              f"?f ?r ?p. {_label('p')} OPTIONAL{{?p wdt:P345 ?nm}}}}",
                    [f"wd:{q}" for q in qids])
-    return [(r["f"], ROLES[r["r"].rsplit("/", 1)[-1]], r.get("nm") or r["p"],
-             r.get("en") or r.get("mul") or r["p"]) for r in rows]
+    # Wikidata's order varies between calls; sorting keeps rebuilds identical
+    return sorted((r["f"], ROLES[r["r"].rsplit("/", 1)[-1]], r.get("nm") or r["p"],
+                   r.get("en") or r.get("mul") or r["p"]) for r in rows)
 
 
 def fetch_series(qids):
