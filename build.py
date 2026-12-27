@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Brian Murray
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Turn a Letterboxd export into a page of actor connections.
 
     python3 build.py letterboxd-you-2026-01-01.zip

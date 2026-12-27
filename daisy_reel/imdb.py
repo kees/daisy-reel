@@ -1,3 +1,5 @@
+# Copyright (C) 2026 Brian Murray
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Billed cast and crew from IMDb's daily non-commercial datasets.
 
 https://developer.imdb.com/non-commercial-datasets/ - personal, non-commercial use.

@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Brian Murray
+// SPDX-License-Identifier: GPL-3.0-or-later
 const test = require("node:test"), assert = require("node:assert");
 const {personStreaks, links, chains, crossings} = require("../web/streaks.js");
 

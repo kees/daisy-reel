@@ -131,3 +131,11 @@ Information courtesy of [IMDb](https://www.imdb.com). Used with permission. IMDb
 [datasets](https://developer.imdb.com/non-commercial-datasets/) are for personal, non-commercial
 use. [Wikidata](https://www.wikidata.org) is public domain (CC0). This project is not affiliated
 with Letterboxd, IMDb or Wikidata.
+
+## Licence
+
+Copyright (C) 2026 Brian Murray. Daisy Reel is free software: you can redistribute it and/or
+modify it under the terms of the [GNU General Public License](LICENSE), version 3 or, at your
+option, any later version. It comes with no warranty.
+
+The licence covers the code, not the film data, which keeps the terms above.

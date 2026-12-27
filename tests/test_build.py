@@ -1,3 +1,5 @@
+# Copyright (C) 2026 Brian Murray
+# SPDX-License-Identifier: GPL-3.0-or-later
 import gzip
 import json
 import tempfile

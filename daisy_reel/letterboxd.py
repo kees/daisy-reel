@@ -1,3 +1,5 @@
+# Copyright (C) 2026 Brian Murray
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Read a Letterboxd export (.zip or unpacked folder) into an ordered viewing list."""
 import csv
 import io

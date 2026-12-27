@@ -1,3 +1,5 @@
+// Copyright (C) 2026 Brian Murray
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Finds connections in a viewing list. No DOM here, so node can test it.
 //
 // films:    [{title, year, series: [tag], credits: {cast: [[personId, character]]}}]

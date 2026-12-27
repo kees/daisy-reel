@@ -1,3 +1,5 @@
+# Copyright (C) 2026 Brian Murray
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Match Letterboxd films to Wikidata; fetch credits and series membership."""
 import http.client
 import json
