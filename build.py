@@ -9,7 +9,7 @@ import argparse
 import json
 import re
 import sys
-from collections import Counter, defaultdict
+from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -77,7 +77,15 @@ def assemble(films, viewings, matches, wd, series, billed):
         names.setdefault(person, name)
         credits[qid][role].setdefault(person, "")
 
-    stems = Counter(title_stem(title) for title, _year in films)
+    def tagged(key):
+        return {*series.get(matches[key].get("qid"), []), *matches[key].get("series", [])}
+
+    # Matching titles only fill gaps. Where Wikidata has filed every film under a stem, it
+    # already knows a reboot from a sequel, so its answer stands.
+    by_stem = defaultdict(list)
+    for key in films:
+        by_stem[title_stem(key[0])].append(key)
+    guess = {stem for stem, keys in by_stem.items() if len(keys) > 1 and not all(map(tagged, keys))}
     out, index, people = [], {}, {}
     for key in films:
         info, roles = matches[key], {}
@@ -87,8 +95,8 @@ def assemble(films, viewings, matches, wd, series, billed):
                     if names[person] in info.get("remove", []):
                         continue
                     roles.setdefault(role, {}).setdefault(person, character)
-        tags = {*series.get(info.get("qid"), []), *info.get("series", [])}
-        if stems[title_stem(key[0])] > 1:
+        tags = tagged(key)
+        if title_stem(key[0]) in guess:
             tags.add("title:" + title_stem(key[0]))
         index[key] = len(out)
         for cast in roles.values():

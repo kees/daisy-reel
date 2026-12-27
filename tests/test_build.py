@@ -67,6 +67,14 @@ class Build(unittest.TestCase):
         self.assertEqual(data["films"][0]["credits"]["cast"], [["nm1", ""]])
         self.assertEqual(data["films"][0]["series"], ["S"])
 
+    def test_title_matching_only_fills_gaps(self):
+        old, new = ("Hero 2", "2004"), ("Hero", "2025")
+        matches = {old: {"qid": "Q1"}, new: {"qid": "Q2"}}
+        def tags(series):
+            return [f["series"] for f in build.assemble({old: None, new: None}, [], matches, [], series, [])["films"]]
+        self.assertEqual(tags({"Q1": ["Old"], "Q2": ["New"]}), [["Old"], ["New"]])  # reboot
+        self.assertEqual(tags({"Q1": ["Old"]}), [["Old", "title:hero"], ["title:hero"]])
+
     def test_titles_cannot_break_out_of_the_page(self):
         page = build.render({"films": [{"title": "</script><b>"}], "people": {}, "viewings": []})
         self.assertNotIn("</script><b>", page)

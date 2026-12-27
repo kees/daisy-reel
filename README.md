@@ -75,8 +75,8 @@ same title and year.
 supply the main billed cast and crew. Wikidata adds smaller parts. People are merged by IMDb ID.
 
 **4. Work out the series.** Wikidata records film series, franchises, shared universes and
-sequels. Films with matching titles are grouped too, such as *Spider-Man 2* and *Spider-Man:
-Homecoming*. Two films are in the same series only if they share a label, so one crossover
+sequels. If it has nothing for a film, matching titles are used instead, which is how *Ultimate
+Avengers 2* gets grouped with the first. A reboot with its own series stays separate. Two films are in the same series only if they share a label, so one crossover
 doesn't merge two franchises.
 
 **5. Build the page** (`build.py`, `web/`). Everything goes into one HTML file. The links are
