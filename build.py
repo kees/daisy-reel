@@ -11,7 +11,7 @@ from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from movie_connections import imdb, letterboxd, wikidata
+from daisy_reel import imdb, letterboxd, wikidata
 
 ROOT = Path(__file__).resolve().parent
 

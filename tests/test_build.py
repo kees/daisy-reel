@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 import build
-from movie_connections import imdb, letterboxd
+from daisy_reel import imdb, letterboxd
 
 
 class Letterboxd(unittest.TestCase):

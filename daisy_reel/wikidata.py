@@ -9,7 +9,7 @@ import urllib.request
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 
-UA = "movie-connections/1.0"
+UA = "daisy-reel/1.0"
 ENTITY = "http://www.wikidata.org/entity/"
 BATCH = 60
 

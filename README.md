@@ -1,4 +1,6 @@
-# Movie connections
+# Daisy Reel
+
+A daisy chain of film reels: how the movies you watched connect.
 
 You watch *The Odyssey*, then *Mickey 17*, and only later notice that Robert Pattinson is in
 both. This finds those links across your whole [Letterboxd](https://letterboxd.com) diary, in
@@ -59,17 +61,17 @@ Letterboxd export ──> viewing order ──> match films ──> cast, crew, 
    diary.csv           by date           Wikidata        IMDb + Wikidata        finds the links
 ```
 
-**1. Put the diary in order** (`movie_connections/letterboxd.py`). Entries are sorted by watched
+**1. Put the diary in order** (`daisy_reel/letterboxd.py`). Entries are sorted by watched
 date. The export has no times, so films from the same day count as side by side, in either
 order. More than six on one date looks like a bulk import, so those keep the order they were
 logged.
 
-**2. Match each film** (`movie_connections/wikidata.py`). Each Letterboxd short link redirects
+**2. Match each film** (`daisy_reel/wikidata.py`). Each Letterboxd short link redirects
 to the film's page address, and Wikidata stores that address as an ID. That gives an exact
 match, so remakes don't get mixed up. If the ID is missing, it looks for a single film with the
 same title and year.
 
-**3. Collect the credits** (`movie_connections/imdb.py`, `wikidata.py`). IMDb's public files
+**3. Collect the credits** (`daisy_reel/imdb.py`, `wikidata.py`). IMDb's public files
 supply the main billed cast and crew. Wikidata adds smaller parts. People are merged by IMDb ID.
 
 **4. Work out the series.** Wikidata records film series, franchises, shared universes and

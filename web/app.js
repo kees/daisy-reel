@@ -13,7 +13,7 @@ const dayGroups = byDay(viewings);
 const GAPS = [0, 1, 2, 3, 5, 10], PAGE = 12, CROSS_GAP = 10;
 
 let state = {series: "hide", gap: 1, sort: "long"};
-try { state = {...state, ...JSON.parse(localStorage.getItem("movie-connections") || "{}")}; } catch {}
+try { state = {...state, ...JSON.parse(localStorage.getItem("daisy-reel") || "{}")}; } catch {}
 if (!GAPS.includes(state.gap)) state.gap = 1;
 let streaks = [], arcs = [], showAll = false;
 
@@ -111,7 +111,7 @@ function tip(e) {
 
 function update() {
   const opts = {gap: state.gap, hideSeries: state.series === "hide", role: "cast"};
-  try { localStorage.setItem("movie-connections", JSON.stringify(state)); } catch {}
+  try { localStorage.setItem("daisy-reel", JSON.stringify(state)); } catch {}
   streaks = personStreaks(data, opts);
   arcs = links(data, opts);
   const [best, ...rest] = chains(data, opts, {min: 2});

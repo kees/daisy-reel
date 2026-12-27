@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Movie connections</title>
+<title>Daisy Reel</title>
 <meta name="claude:search" content="An infographic of a film diary, showing which actors link one film to the next in the order they were watched. Filter movie series in or out, set how many films may sit in between, and search by actor or film. Bold red and black cut-paper look, with chains, actor streaks, people who switched jobs between films and an arc diagram of the whole diary.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Londrina+Solid:wght@400;900&family=Work+Sans:wght@400;500;650&display=swap">
@@ -17,6 +17,7 @@ h1{font-size:clamp(34px,5vw,52px);max-width:21ch}h2{font-size:clamp(28px,3.6vw,3
 p{margin:.5em 0;max-width:66ch}
 .band{padding:clamp(28px,4vw,56px) max(5vw,16px)}.band>*{max-width:1240px;margin-inline:auto}
 .hero{background:var(--red);color:var(--black)}.night{background:var(--black);color:#f7efe9}
+.name{font:400 24px/1 "Londrina Solid","Arial Narrow",sans-serif;margin-block:0 14px}
 .filters{display:flex;flex-wrap:wrap;gap:14px 32px;margin-block:22px 26px}
 fieldset{border:0;padding:0;margin:0}legend{padding:0 0 6px;font-weight:650}
 .opts{display:flex;background:#fff;border:2px solid var(--black)}
@@ -62,7 +63,8 @@ footer{color:var(--soft);font-size:14px}
 <body>
 <main>
 <section class="band hero">
-  <h1 id="title" aria-live="polite">Movie connections</h1>
+  <p class="name">Daisy Reel</p>
+  <h1 id="title" aria-live="polite">Daisy Reel</h1>
   <p id="lede"></p>
   <div class="filters">
     <fieldset><legend>Movie series</legend><div class="opts" id="series">

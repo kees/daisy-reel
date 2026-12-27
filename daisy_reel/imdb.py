@@ -27,7 +27,7 @@ def download(cache, refresh=False):
         target = Path(cache) / name
         if refresh or not target.exists():
             partial = target.with_suffix(".part")
-            request = urllib.request.Request(BASE + name, headers={"User-Agent": "movie-connections/1.0"})
+            request = urllib.request.Request(BASE + name, headers={"User-Agent": "daisy-reel/1.0"})
             with urllib.request.urlopen(request, timeout=60) as response, open(partial, "wb") as out:
                 shutil.copyfileobj(response, out, 1 << 20)
             partial.replace(target)
