@@ -8,7 +8,7 @@ const day = d => new Date(d + "T12:00").toLocaleDateString(undefined, {year: "nu
 const filmAt = p => films[viewings[p][0]];
 const between = ps => ps.length > 1 && viewings[ps[0]][1] !== viewings[ps.at(-1)][1]
   ? `${day(viewings[ps[0]][1])} to ${day(viewings[ps.at(-1)][1])}` : day(viewings[ps[0]][1]);
-const named = (ids, max = 2) => ids.slice(0, max).map(p => people[p]).join(", ") + (ids.length > max ? ` +${ids.length - max}` : "");
+const named = (ids, max = 2) => ids.slice(0, max).map(p => people[p]).join(", ") + (ids.length > max ? ` and ${plural(ids.length - max, "more actor")}` : "");
 const dayGroups = byDay(viewings);
 const GAPS = [0, 1, 2, 3, 5, 10], PAGE = 12, CROSS_GAP = 10;
 
@@ -22,8 +22,9 @@ $(state.series === "show" ? "s-show" : "s-hide").checked = true;
 $("g-" + state.gap).checked = true;
 $("sort").value = state.sort;
 
-const chainHTML = c => c.positions.map((p, i) => `<li>${i ? `<span class="join">${esc(named(c.joins[i - 1], 1))}${
-  c.joins[i - 1].length > 1 ? ` <small>+${c.joins[i - 1].length - 1} more</small>` : ""}</span>` : ""}<span class="film">${
+const chainHTML = c => c.positions.map((p, i) => `<li>${i ? `<div class="join">${esc(people[c.joins[i - 1][0]])}${
+  c.joins[i - 1].length > 1 ? `<details><summary>and ${plural(c.joins[i - 1].length - 1, "more actor")}</summary>${
+    c.joins[i - 1].slice(1).map(p => esc(people[p])).join("<br>")}</details>` : ""}</div>` : ""}<span class="film">${
   esc(filmAt(p).title)}<small>${day(viewings[p][1])}</small></span></li>`).join("");
 
 function drawRows() {
