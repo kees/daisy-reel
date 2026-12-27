@@ -1,0 +1,11 @@
+{
+  "gremlins-2-the-new-batch": {"remove": ["Sylvester Stallone"]},
+  "fast-furious-presents-hobbs-shaw": {"series": ["Fast & Furious"]},
+  "oceans-twelve": {"series": ["Ocean's"]},
+  "oceans-eleven-2001": {"series": ["Ocean's"]},
+  "oceans-thirteen": {"series": ["Ocean's"]},
+  "oceans-eight": {"series": ["Ocean's"]},
+  "the-fantastic-4-first-steps": {"series": ["Fantastic Four"]},
+  "fantastic-four": {"series": ["Fantastic Four"]},
+  "fantastic-four-rise-of-the-silver-surfer": {"series": ["Fantastic Four"]}
+}

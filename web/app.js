@@ -1,0 +1,131 @@
+{
+const data = JSON.parse(document.getElementById("data").textContent);
+const {films, people, viewings} = data;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+const day = d => new Date(d + "T12:00").toLocaleDateString(undefined, {year: "numeric", month: "short", day: "numeric"});
+const filmAt = p => films[viewings[p][0]];
+const between = ps => ps.length > 1 && viewings[ps[0]][1] !== viewings[ps.at(-1)][1]
+  ? `${day(viewings[ps[0]][1])} to ${day(viewings[ps.at(-1)][1])}` : day(viewings[ps[0]][1]);
+const named = (ids, max = 2) => ids.slice(0, max).map(p => people[p]).join(", ") + (ids.length > max ? ` +${ids.length - max}` : "");
+const GAPS = [0, 1, 2, 3, 5, 10], PAGE = 12;
+
+let state = {series: "hide", gap: 1, sort: "long"};
+try { state = {...state, ...JSON.parse(localStorage.getItem("movie-connections") || "{}")}; } catch {}
+if (!GAPS.includes(state.gap)) state.gap = 1;
+let streaks = [], arcs = [], showAll = false;
+
+$("gaps").innerHTML = GAPS.map(g => `<label><input type="radio" name="gap" id="g-${g}" value="${g}">${g}</label>`).join("");
+$(state.series === "show" ? "s-show" : "s-hide").checked = true;
+$("g-" + state.gap).checked = true;
+$("sort").value = state.sort;
+
+const chainHTML = c => c.positions.map((p, i) => `<li>${i ? `<span class="join">${esc(named(c.joins[i - 1], 1))}${
+  c.joins[i - 1].length > 1 ? ` <small>+${c.joins[i - 1].length - 1} more</small>` : ""}</span>` : ""}<span class="film">${
+  esc(filmAt(p).title)}<small>${day(viewings[p][1])}</small></span></li>`).join("");
+
+function drawRows() {
+  const q = $("find").value.trim().toLowerCase();
+  let list = streaks.filter(s => !q || s.people.some(p => people[p].toLowerCase().includes(q)) ||
+    s.groups.flat().some(f => films[f].title.toLowerCase().includes(q)));
+  if (state.sort === "new") list = [...list].sort((a, b) => b.positions.at(-1) - a.positions.at(-1));
+  const shown = showAll ? list : list.slice(0, PAGE);
+  $("rows").innerHTML = shown.map(s => {
+    const on = new Set(s.positions), first = s.positions[0];
+    const strip = Array.from({length: s.positions.at(-1) - first + 1}, (_, i) =>
+      `<i class="${on.has(first + i) ? "" : "no"}" title="${esc(filmAt(first + i).title)}"></i>`).join("");
+    const part = f => (films[f].credits.cast.find(c => c[0] === s.people[0]) || [])[1];
+    const units = s.groups.map(g => `<span class="unit">${g.map(f => esc(films[f].title)).join(" / ")}${
+      s.people.length === 1 && g.length === 1 && part(g[0]) ? `<small>as ${esc(part(g[0]))}</small>` : ""}</span>`).join("");
+    return `<li><span class="count">${s.length}</span><span class="who">${esc(named(s.people, 4))}<small>${
+      between(s.positions)}</small></span><div><div class="strip" aria-hidden="true">${strip}</div><div class="units">${units}</div></div></li>`;
+  }).join("");
+  const hint = state.gap < GAPS.at(-1) ? " Try allowing more films in between." : "";
+  $("none").hidden = list.length > 0;
+  $("none").textContent = q ? `No streak matches “${$("find").value.trim()}” with these settings.${hint}`
+    : "No streaks with these settings." + hint;
+  $("all").hidden = list.length <= PAGE;
+  $("all").textContent = showAll ? `Show the first ${PAGE}` : `Show all ${list.length}`;
+}
+
+function drawMap() {
+  const svg = $("map"), W = svg.clientWidth;
+  if (!W) return;
+  const step = W < 600 ? 10 : 15, per = Math.floor((W - 8) / step), lift = d => 8 + Math.min(d, 11) * 3.4;
+  const rowH = lift(state.gap + 1) + 34, rows = Math.ceil(viewings.length / per);
+  const X = p => 8 + (p % per) * step, Y = p => Math.floor(p / per) * rowH + rowH - 22;
+  const lit = new Set(arcs.flatMap(a => [a.from, a.to]));
+  let html = "", year = "", lastLabel = -99;
+  viewings.forEach(([, date], p) => {
+    const y = date.slice(0, 4);
+    if (y !== year) {
+      year = y;
+      if (p - lastLabel >= 5) { html += `<text x="${X(p) + (per - p % per > 4 ? -3 : 4)}" text-anchor="${per - p % per > 4 ? "start" : "end"}" y="${Y(p) + 18}">${y}</text>`; lastLabel = p; }
+    }
+    html += `<circle class="tick ${lit.has(p) ? "on" : ""}" cx="${X(p)}" cy="${Y(p)}" r="${W < 600 ? 2.5 : 3.5}"/>`;
+  });
+  arcs.forEach((a, i) => {
+    const h = lift(a.to - a.from) * 1.9, wraps = Math.floor(a.from / per) !== Math.floor(a.to / per);
+    // An arc that crosses a line break is drawn as an outgoing and an incoming half
+    const d = wraps
+      ? `M${X(a.from)} ${Y(a.from) - 6}q4 ${-h / 2} ${W - X(a.from)} ${-h / 2}M0 ${Y(a.to) - 6 - h / 2}q${X(a.to) - 4} 0 ${X(a.to)} ${h / 2}`
+      : `M${X(a.from)} ${Y(a.from) - 6}Q${(X(a.from) + X(a.to)) / 2} ${Y(a.from) - 6 - h} ${X(a.to)} ${Y(a.to) - 6}`;
+    html += `<path class="arc" id="a${i}" d="${d}"/><path class="hit" data-a="${i}" d="${d}"/>`;
+  });
+  viewings.forEach((_, p) => { html += `<circle data-p="${p}" cx="${X(p)}" cy="${Y(p) + 2}" r="${step / 2}" fill="transparent"/>`; });
+  svg.setAttribute("height", rows * rowH);
+  svg.setAttribute("viewBox", `0 0 ${W} ${rows * rowH}`);
+  svg.innerHTML = html;
+}
+
+let hot = null;
+function tip(e) {
+  hot?.classList.remove("hot");
+  const {a, p} = e.target.dataset || {}, box = $("tip");
+  if (a === undefined && p === undefined) { box.hidden = true; return; }
+  if (a !== undefined) {
+    const arc = arcs[a];
+    (hot = $("a" + a)).classList.add("hot");
+    box.innerHTML = `<b>${esc(named(arc.people, 4))}</b>${esc(filmAt(arc.from).title)} and ${esc(filmAt(arc.to).title)}<br>${between([arc.from, arc.to])}`;
+  } else box.innerHTML = `<b>${esc(filmAt(p).title)}</b>${day(viewings[p][1])}`;
+  box.hidden = false;
+  box.style.left = Math.max(8, Math.min(e.clientX + 14, innerWidth - box.offsetWidth - 8)) + "px";
+  box.style.top = (e.clientY + box.offsetHeight + 24 > innerHeight ? e.clientY - box.offsetHeight - 12 : e.clientY + 16) + "px";
+}
+
+function update() {
+  const opts = {gap: state.gap, hideSeries: state.series === "hide", role: "cast"};
+  try { localStorage.setItem("movie-connections", JSON.stringify(state)); } catch {}
+  streaks = personStreaks(data, opts);
+  arcs = links(data, opts);
+  const [best, ...rest] = chains(data, opts, {min: 2});
+  const others = rest.filter(c => c.length > 2);
+  $("title").textContent = best ? `${best.length} films in a chain, each sharing an actor with the next` : "No links with these settings";
+  $("lede").textContent = `The longest run in ${viewings.length} viewings of ${films.length} films, ${
+    day(viewings[0][1])} to ${day(viewings.at(-1)[1])}. Films link in the order they were watched, however many days apart.`;
+  $("top").innerHTML = best ? chainHTML(best) : "";
+  $("rule").textContent = (state.gap ? `The same actor returns with no more than ${plural(state.gap, "other film")} in between.`
+    : "The same actor in back-to-back films.") + (opts.hideSeries ? " A whole series counts as one film." : "") +
+    (state.gap ? " Outlined squares are the films in between." : "");
+  $("mapnote").textContent = `Each dot is a viewing. ${plural(arcs.length, "arc")} ${arcs.length === 1 ? "joins" : "join"} films that share an actor. Point at or tap one to see who.`;
+  $("morewrap").hidden = !others.length;
+  $("more").innerHTML = others.map(c => `<div><p>${c.length} films, ${between(c.positions)}</p><ol class="chain">${chainHTML(c)}</ol></div>`).join("");
+  showAll = false;
+  drawRows();
+  drawMap();
+}
+
+$("series").addEventListener("change", e => { state.series = e.target.value; update(); });
+$("gaps").addEventListener("change", e => { state.gap = +e.target.value; update(); });
+$("sort").addEventListener("change", e => { state.sort = e.target.value; update(); });
+$("find").addEventListener("input", () => { showAll = false; drawRows(); });
+$("all").addEventListener("click", () => { showAll = !showAll; drawRows(); });
+for (const type of ["pointermove", "pointerdown", "pointerleave"]) $("map").addEventListener(type, tip);
+addEventListener("scroll", () => { $("tip").hidden = true; }, {passive: true});
+const blank = films.filter(f => !f.known).length;
+$("foot").textContent = `Cast from IMDb and Wikidata; series from Wikidata.${blank ? ` ${plural(blank, "film")} had no cast listed, so ${blank === 1 ? "it" : "they"} can’t link to anything.` : ""} Information courtesy of IMDb (https://www.imdb.com). Used with permission.`;
+update();
+const resize = new ResizeObserver(drawMap);
+resize.observe($("map").parentElement);
+}

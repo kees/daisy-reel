@@ -1,0 +1,52 @@
+const test = require("node:test"), assert = require("node:assert");
+const {personStreaks, links, chains} = require("../web/streaks.js");
+
+// "A:x,y@s" is film A with actors x and y in series s; a repeated title is a rewatch
+function diary(...specs) {
+  const films = [], index = {};
+  const viewings = specs.map((spec, i) => {
+    const [, title, cast, series] = spec.match(/^(\w+)(?::([\w,]*))?(?:@(.+))?$/);
+    if (!(title in index)) {
+      index[title] = films.length;
+      films.push({title, series: series ? series.split("+") : [], credits: {cast: (cast || "").split(",").filter(Boolean).map(p => [p, ""])}});
+    }
+    return [index[title], `2020-01-${i + 1}`];
+  });
+  return {films, viewings};
+}
+const run = (d, gap = 0, hideSeries = false) => personStreaks(d, {gap, hideSeries}).map(s => [s.people.join("+"), s.length]);
+
+test("back-to-back streak", () => assert.deepEqual(run(diary("A:x", "B:x", "C:x", "D:y")), [["x", 3]]));
+test("a film in between breaks a streak unless the gap allows it", () => {
+  const d = diary("A:x", "B", "C:x");
+  assert.deepEqual(run(d, 0), []);
+  assert.deepEqual(run(d, 1), [["x", 2]]);
+});
+test("a rewatch is not a connection", () => {
+  assert.deepEqual(run(diary("A:x", "A")), []);
+  assert.equal(links(diary("A:x", "A"), {gap: 0}).length, 0);
+});
+test("a hidden series counts once, but still links to outside films", () => {
+  const d = diary("A:x@m", "B:x@m", "C:x");
+  assert.deepEqual(run(d, 0, false), [["x", 3]]);
+  assert.deepEqual(run(d, 0, true), [["x", 2]]);
+  assert.deepEqual(run(diary("A:x@m", "B:x@m"), 0, true), []);
+});
+test("series are only merged by films inside the streak", () => {
+  assert.deepEqual(run(diary("A:x@m", "B:x@n"), 0, true), [["x", 2]]);
+  assert.deepEqual(run(diary("A:x@m", "B:x@n", "C:x@m+n"), 0, true), []);
+});
+test("identical runs share a row", () => assert.deepEqual(run(diary("A:x,y", "B:x,y")), [["x+y", 2]]));
+test("chain passes from actor to actor", () => {
+  const [c] = chains(diary("A:x", "B:x,y", "C:y,z", "D:z", "E:q"), {gap: 0});
+  assert.deepEqual(c.positions, [0, 1, 2, 3]);
+  assert.deepEqual(c.joins, [["x"], ["y"], ["z"]]);
+});
+test("chains skip same-series links when hidden, and never overlap", () => {
+  const d = diary("A:x@m", "B:x,y@m", "C:y", "D", "E:q", "F:q", "G:q");
+  assert.deepEqual(chains(d, {gap: 0, hideSeries: true}, {min: 2}).map(c => c.positions), [[4, 5, 6], [1, 2]]);
+});
+test("a chain never revisits a film", () => {
+  const [c] = chains(diary("A:x", "B:x", "A", "C:x"), {gap: 0}, {min: 2});
+  assert.equal(new Set(c.positions.map(p => [0, 1, 0, 2][p])).size, c.length);
+});
